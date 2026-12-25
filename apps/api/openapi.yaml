@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: Sweety Glucose Tracker API
+  version: 1.0.0
+servers:
+  - url: /api
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: sweety_session }
+security: [{ sessionCookie: [] }]
+paths:
+  /health:
+    {
+      get:
+        {
+          security: [],
+          summary: Service status,
+          responses:
+            { '200': { description: Healthy }, '503': { description: Database unavailable } },
+        },
+    }
+  /auth/register:
+    {
+      post:
+        {
+          security: [],
+          summary: Register a patient,
+          responses:
+            {
+              '201': { description: Created },
+              '400': { description: Invalid input },
+              '409': { description: Email exists },
+            },
+        },
+    }
+  /auth/login:
+    {
+      post:
+        {
+          security: [],
+          summary: Create an HTTP-only session,
+          responses:
+            { '200': { description: Signed in }, '401': { description: Invalid credentials } },
+        },
+    }
+  /auth/logout:
+    { post: { summary: Clear session cookie, responses: { '200': { description: Signed out } } } }
+  /auth/me: { get: { summary: Current user, responses: { '200': { description: User } } } }
+  /readings:
+    {
+      get:
+        {
+          summary: Paginated patient readings,
+          responses: { '200': { description: Readings and page metadata } },
+        },
+      post: { summary: Add a reading, responses: { '201': { description: Created } } },
+    }
+  /readings/{id}:
+    {
+      get: { summary: Get owned reading, responses: { '200': { description: Reading } } },
+      patch: { summary: Edit owned reading, responses: { '200': { description: Updated } } },
+      delete: { summary: Delete owned reading, responses: { '200': { description: Deleted } } },
+    }
+  /reports/daily:
+    {
+      get:
+        { summary: Daily statistics and readings, responses: { '200': { description: Report } } },
+    }
+  /reports/month-to-date:
+    { get: { summary: Month-to-date statistics, responses: { '200': { description: Report } } } }
+  /reports/monthly:
+    {
+      get:
+        {
+          summary: Previous calendar month statistics,
+          responses: { '200': { description: Report } },
+        },
+    }
+  /reports/trends:
+    { get: { summary: Monthly trend points, responses: { '200': { description: Trend data } } } }
+  /reminders:
+    {
+      get:
+        { summary: Patient reminder history, responses: { '200': { description: Reminder rows } } },
+    }
+  /doctor/patients:
+    { get: { summary: Assigned patients, responses: { '200': { description: Patient list } } } }
+  /doctor/patients/{patientId}/readings:
+    {
+      get:
+        {
+          summary: Assigned patient readings,
+          responses: { '200': { description: Reading history } },
+        },
+    }
+  /doctor/patients/{patientId}/reports:
+    { get: { summary: Assigned patient report, responses: { '200': { description: Report } } } }

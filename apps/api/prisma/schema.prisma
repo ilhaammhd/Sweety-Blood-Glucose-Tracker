@@ -1,0 +1,10 @@
+// SQL migrations in src/db/migrations are authoritative and run by npm run migrate.
+// Kept as a schema reference for Prisma-compatible tooling.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
