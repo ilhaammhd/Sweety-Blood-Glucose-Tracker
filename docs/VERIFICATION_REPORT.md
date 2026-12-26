@@ -1,5 +1,9 @@
 # Sweety verification report
 
+## Latest review — 26 December 2026
+
+`npm test` passed 16 tests (4 API calendar tests, 5 reading-form tests, 2 infinite-scroll tests and 5 cache tests). `npm run build` passed; the API build also passed after the Redis scan change. The entries below record earlier verification and retain their original date and limitations. See CODE_QUALITY_REVIEW.md and SUBMISSION_SUMMARY.md for the current changes and submission contents. A separate five-page app PDF was captured before these code changes; no new screenshots were generated during this review.
+
 Date: 25 December 2026
 
 ## Commands actually run

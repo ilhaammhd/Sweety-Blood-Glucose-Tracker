@@ -16,6 +16,34 @@ function mount() {
 }
 describe('reading form', () => {
   beforeEach(() => vi.clearAllMocks());
+  it('loads and updates the reading ID from the edit route', async () => {
+    vi.mocked(api).mockResolvedValue({
+      id: 'reading-123',
+      readingDate: '2026-01-01',
+      slot: 'After lunch',
+      value: 110,
+    });
+    render(
+      <MemoryRouter initialEntries={['/readings/reading-123/edit']}>
+        <Routes>
+          <Route path="/readings/:id/edit" element={<ReadingForm />} />
+          <Route path="/readings" element={<div>history page</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByPlaceholderText('e.g. 98')).toHaveValue(110));
+    expect(api).toHaveBeenCalledWith(
+      '/readings/reading-123',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    fireEvent.change(screen.getByPlaceholderText('e.g. 98'), { target: { value: '115' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('history page')).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith(
+      '/readings/reading-123',
+      expect.objectContaining({ method: 'PATCH', body: expect.stringContaining('115') }),
+    );
+  });
   it('shows required and range validation without sending invalid input', async () => {
     mount();
     const form = screen.getByRole('button', { name: 'Save reading' }).closest('form')!;

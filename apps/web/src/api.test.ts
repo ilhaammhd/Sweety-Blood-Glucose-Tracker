@@ -38,4 +38,45 @@ describe('API response cache', () => {
 
     expect(request).toHaveBeenCalledTimes(3);
   });
+
+  it('does not cache an old response after the account changes', async () => {
+    let finish!: (response: Response) => void;
+    request.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const previousAccountRequest = api('/readings');
+    clearApiCache();
+    finish(jsonResponse({ count: 99 }));
+    await previousAccountRequest;
+    expect(await api('/readings')).toEqual({ count: 3 });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('invalidates responses fetched while a write was pending', async () => {
+    let finish!: (response: Response) => void;
+    request.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const write = api('/readings/1', { method: 'PATCH', body: '{}' });
+    await api('/readings');
+    finish(jsonResponse({ updated: true }));
+    await write;
+    await api('/readings');
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects an aborted request even when its response is cached', async () => {
+    await api('/readings');
+    const controller = new AbortController();
+    controller.abort();
+    await expect(api('/readings', { signal: controller.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+  });
 });

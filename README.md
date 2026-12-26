@@ -127,7 +127,7 @@ This workspace run created the following tests:
 - API calendar range unit tests for daily, MTD, previous-month year rollover and leap-year February: `apps/api/src/reports.test.ts`.
 - React Testing Library checks for required/range/integer validation, valid submission and duplicate API errors: `apps/web/src/ReadingForm.test.tsx`.
 
-**Current verification:** API and web TypeScript checks and the production build pass. `npm test` passes 12 tests: 4 report-date cases, 4 reading-form cases, 2 infinite-scroll cases, and 2 API-cache cases. A live API smoke flow through the Vite proxy passed login, create, edit, report, and delete. PostgreSQL migration and fictional seed passed on an isolated loopback-only local cluster. Redis is unavailable, and report fallback worked; Docker Compose syntax passes, but the Docker engine was unavailable for startup. Automated database-backed auth/ownership/concurrency and worker tests remain future work.
+**Current verification:** API and web TypeScript checks and the production build pass. `npm test` passes 16 tests: 4 report-date cases, 5 reading-form cases, 2 infinite-scroll cases, and 5 API-cache cases. A live API smoke flow through the Vite proxy passed login, create, edit, report, and delete. PostgreSQL migration and fictional seed passed on an isolated loopback-only local cluster. Redis is unavailable, and report fallback worked; Docker Compose syntax passes, but the Docker engine was unavailable for startup. Automated database-backed auth/ownership/concurrency and worker tests remain future work.
 
 ## Notes, assumptions and limitations
 
@@ -149,4 +149,4 @@ This workspace run created the following tests:
 
 ## Applicant-controlled submission steps
 
-Review and understand the code, install dependencies, run tests/build, verify Docker and browser behavior, capture genuine screenshots or a recording, create/push a public repository with genuine commits, and reply to Kenpath only after personal review. No repository publication or assessment submission was performed here.
+The public repository is https://github.com/ilhaammhd/Sweety-Blood-Glucose-Tracker. Review the code and the unsent submission email before replying to Kenpath. See [submission summary](docs/SUBMISSION_SUMMARY.md) for the latest verification and remaining gaps, and [code quality review](docs/CODE_QUALITY_REVIEW.md) for the latest fixes. The screenshot PDF is a separate email attachment.

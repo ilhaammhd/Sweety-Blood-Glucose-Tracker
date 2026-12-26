@@ -1,5 +1,13 @@
 # Sweety development plan
 
+## Code quality follow-up — 26 December 2026
+
+- [x] Review existing source and authoritative requirements.
+- [x] Fix edit routing, calendar serialization and browser cache invalidation races.
+- [x] Remove unused dashboard work, cancel obsolete patient requests, and batch Redis invalidation.
+- [x] Add regression coverage; all 16 tests and the production build pass.
+- [x] Record findings and remaining verification gaps in `docs/CODE_QUALITY_REVIEW.md`.
+
 ## Workspace findings
 - The workspace contains only the assessment brief and starter instructions; no application source exists.
 - Node 24 and Docker are present. npm is installed but its PowerShell launcher is currently blocked by the environment pipe permission. Use `npm.cmd`/Node directly if possible.

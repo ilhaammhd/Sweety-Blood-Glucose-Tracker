@@ -1,6 +1,6 @@
 import ReadingHistory from './pages/ReadingHistory';
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
@@ -257,12 +257,8 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
   );
 }
 function Dashboard({ user }: { user: User }) {
-  const [items, setItems] = useState<Reading[]>([]),
-    [report, setReport] = useState<any>(null);
+  const [report, setReport] = useState<any>(null);
   useEffect(() => {
-    api<any>('/readings?limit=4&sort=desc')
-      .then((x) => setItems(x.items))
-      .catch(() => {});
     api<any>(
       `/reports/daily?date=${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}`,
     )
@@ -361,9 +357,9 @@ function Stat({
   );
 }
 export function ReadingForm() {
+  const { id } = useParams<{ id: string }>();
   const nav = useNavigate(),
-    editing = location.pathname.includes('/edit'),
-    id = location.pathname.split('/').pop(),
+    editing = Boolean(id),
     [form, setForm] = useState({
       readingDate: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
       slot: SLOTS[0],
@@ -372,8 +368,9 @@ export function ReadingForm() {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   useEffect(() => {
+    const controller = new AbortController();
     if (editing)
-      api<Reading>(`/readings/${id}`)
+      api<Reading>(`/readings/${id}`, { signal: controller.signal })
         .then((r) =>
           setForm({
             readingDate: r.readingDate.slice(0, 10),
@@ -381,8 +378,11 @@ export function ReadingForm() {
             value: String(r.value),
           }),
         )
-        .catch((e) => setError(e.message));
-  }, []);
+        .catch((e) => {
+          if (!controller.signal.aborted) setError(e.message);
+        });
+    return () => controller.abort();
+  }, [editing, id]);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
@@ -491,15 +491,21 @@ function Reports() {
     [trend, setTrend] = useState<any[]>([]),
     [error, setError] = useState('');
   useEffect(() => {
+    const controller = new AbortController();
     setReport(null);
     setError('');
     const path = type === 'daily' ? 'daily' : type === 'mtd' ? 'month-to-date' : 'monthly';
-    api<any>(`/reports/${path}?date=${date}`)
+    api<any>(`/reports/${path}?date=${date}`, { signal: controller.signal })
       .then(setReport)
-      .catch((e) => setError(e.message));
-    api<any>(`/reports/trends?date=${date}`)
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    api<any>(`/reports/trends?date=${date}`, { signal: controller.signal })
       .then(setTrend)
-      .catch(() => setTrend([]));
+      .catch(() => {
+        if (!controller.signal.aborted) setTrend([]);
+      });
+    return () => controller.abort();
   }, [type, date]);
   const title =
     type === 'daily' ? 'Daily report' : type === 'mtd' ? 'Month-to-date' : 'Previous month';

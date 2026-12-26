@@ -126,7 +126,7 @@ async function makeReport(patientId: string, type: string, date: string) {
     ),
     type === 'daily'
       ? pool.query(
-          'SELECT id,reading_date AS "readingDate",slot,value FROM readings WHERE patient_id=$1 AND reading_date=$2::date ORDER BY slot',
+          'SELECT id,reading_date::text AS "readingDate",slot,value FROM readings WHERE patient_id=$1 AND reading_date=$2::date ORDER BY slot',
           [patientId, start],
         )
       : Promise.resolve({ rows: [] }),
@@ -156,8 +156,19 @@ async function makeReport(patientId: string, type: string, date: string) {
 async function invalidateReports(patientId: string) {
   try {
     await redis.connect().catch(() => {});
-    const keys = await redis.keys(`report:v1:${patientId}:*`);
-    if (keys.length) await redis.del(...keys);
+    // Scan in batches so invalidating one patient's reports does not block Redis.
+    let cursor = '0';
+    do {
+      const [nextCursor, keys] = await redis.scan(
+        cursor,
+        'MATCH',
+        `report:v1:${patientId}:*`,
+        'COUNT',
+        100,
+      );
+      cursor = nextCursor;
+      if (keys.length) await redis.del(...keys);
+    } while (cursor !== '0');
   } catch {}
 }
 app.get('/api/health', async (_req, res) => {
@@ -277,7 +288,7 @@ app.get(
       );
       params.push(limit, (page - 1) * limit);
       const items = await pool.query(
-        `SELECT id,reading_date AS "readingDate",slot,value,created_at AS "createdAt",updated_at AS "updatedAt" FROM readings WHERE ${where} ORDER BY reading_date ${sort},slot ${sort},id ASC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        `SELECT id,reading_date::text AS "readingDate",slot,value,created_at AS "createdAt",updated_at AS "updatedAt" FROM readings WHERE ${where} ORDER BY reading_date ${sort},slot ${sort},id ASC LIMIT $${params.length - 1} OFFSET $${params.length}`,
         params,
       );
       return success(res, {
@@ -309,7 +320,7 @@ app.post('/api/readings', auth, role('PATIENT'), async (req: AuthedRequest, res,
       if (n.rows[0].count >= 4)
         throw fail(400, 'DAILY_LIMIT', 'You can add only 4 readings per day.');
       const { rows } = await c.query(
-        'INSERT INTO readings(patient_id,reading_date,slot,value) VALUES($1,$2::date,$3,$4) RETURNING id,reading_date AS "readingDate",slot,value',
+        'INSERT INTO readings(patient_id,reading_date,slot,value) VALUES($1,$2::date,$3,$4) RETURNING id,reading_date::text AS "readingDate",slot,value',
         [req.user!.id, input.readingDate, input.slot, input.value],
       );
       await c.query('COMMIT');
@@ -332,7 +343,7 @@ app.post('/api/readings', auth, role('PATIENT'), async (req: AuthedRequest, res,
 app.get('/api/readings/:id', auth, role('PATIENT'), async (req: AuthedRequest, res, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id,reading_date AS "readingDate",slot,value FROM readings WHERE id=$1 AND patient_id=$2',
+      'SELECT id,reading_date::text AS "readingDate",slot,value FROM readings WHERE id=$1 AND patient_id=$2',
       [req.params.id, req.user!.id],
     );
     if (!rows[0]) throw fail(404, 'READING_NOT_FOUND', 'Reading not found.');
@@ -352,7 +363,7 @@ app.patch('/api/readings/:id', auth, role('PATIENT'), async (req: AuthedRequest,
     );
     if (!old[0]) throw fail(404, 'READING_NOT_FOUND', 'Reading not found.');
     const { rows } = await pool.query(
-      'UPDATE readings SET reading_date=$1::date,slot=$2,value=$3,updated_at=now() WHERE id=$4 AND patient_id=$5 RETURNING id,reading_date AS "readingDate",slot,value',
+      'UPDATE readings SET reading_date=$1::date,slot=$2,value=$3,updated_at=now() WHERE id=$4 AND patient_id=$5 RETURNING id,reading_date::text AS "readingDate",slot,value',
       [input.readingDate, input.slot, input.value, req.params.id, req.user!.id],
     );
     await invalidateReports(req.user!.id);
@@ -400,7 +411,7 @@ app.get('/api/reports/trends', auth, role('PATIENT'), async (req: AuthedRequest,
       throw fail(400, 'INVALID_DATE', 'Invalid date.');
     }
     const { rows } = await pool.query(
-      'SELECT reading_date AS date,round(avg(value)::numeric,1)::float AS average,count(*)::int AS count FROM readings WHERE patient_id=$1 AND reading_date BETWEEN $2::date AND $3::date GROUP BY reading_date ORDER BY reading_date',
+      'SELECT reading_date::text AS date,round(avg(value)::numeric,1)::float AS average,count(*)::int AS count FROM readings WHERE patient_id=$1 AND reading_date BETWEEN $2::date AND $3::date GROUP BY reading_date ORDER BY reading_date',
       [req.user!.id, start, date],
     );
     return success(res, rows);
@@ -411,7 +422,7 @@ app.get('/api/reports/trends', auth, role('PATIENT'), async (req: AuthedRequest,
 app.get('/api/reminders', auth, role('PATIENT'), async (req: AuthedRequest, res, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id,reminder_date AS "reminderDate",message,status,created_at AS "createdAt" FROM reminders WHERE patient_id=$1 ORDER BY reminder_date DESC LIMIT 50',
+      'SELECT id,reminder_date::text AS "reminderDate",message,status,created_at AS "createdAt" FROM reminders WHERE patient_id=$1 ORDER BY reminder_date DESC LIMIT 50',
       [req.user!.id],
     );
     return success(res, rows);
@@ -464,7 +475,7 @@ app.get(
         [patientId],
       );
       const { rows } = await pool.query(
-        'SELECT id,reading_date AS "readingDate",slot,value FROM readings WHERE patient_id=$1 ORDER BY reading_date DESC,slot,id LIMIT $2 OFFSET $3',
+        'SELECT id,reading_date::text AS "readingDate",slot,value FROM readings WHERE patient_id=$1 ORDER BY reading_date DESC,slot,id LIMIT $2 OFFSET $3',
         [patientId, limit, (page - 1) * limit],
       );
       return success(res, {
@@ -496,23 +507,19 @@ app.get(
 );
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof z.ZodError)
-    return res
-      .status(400)
-      .json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: err.issues[0]?.message || 'Invalid request.',
-          details: err.issues.map((x) => ({ path: x.path.join('.'), message: x.message })),
-        },
-      });
-  const status = err.status || 500;
-  return res
-    .status(status)
-    .json({
+    return res.status(400).json({
       error: {
-        code: err.code || 'INTERNAL_ERROR',
-        message: status === 500 ? 'Something went wrong.' : err.message,
+        code: 'VALIDATION_ERROR',
+        message: err.issues[0]?.message || 'Invalid request.',
+        details: err.issues.map((x) => ({ path: x.path.join('.'), message: x.message })),
       },
     });
+  const status = err.status || 500;
+  return res.status(status).json({
+    error: {
+      code: err.code || 'INTERNAL_ERROR',
+      message: status === 500 ? 'Something went wrong.' : err.message,
+    },
+  });
 });
 export default app;
